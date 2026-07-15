@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flight Price Alerts</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 760px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      line-height: 1.5;
+    }
+    h1 { font-size: 1.5rem; }
+    form.new-alert {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      border: 1px solid #8884;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 2rem;
+    }
+    form.new-alert .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 0.85rem; margin-bottom: 0.25rem; }
+    input { width: 100%; padding: 0.4rem; box-sizing: border-box; }
+    button {
+      padding: 0.5rem 1rem;
+      cursor: pointer;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #8884; font-size: 0.9rem; }
+    .flash { padding: 0.5rem 1rem; border-radius: 6px; margin-bottom: 0.5rem; }
+    .flash.success { background: #2ecc7133; }
+    .flash.error { background: #e74c3c33; }
+    .inline-form { display: inline; }
+    .muted { color: #888; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>Flight Price Alerts</h1>
+  <p class="muted">Track a route and get an email when the price drops to or below your target.</p>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <form class="new-alert" method="post" action="{{ url_for('main.create_alert') }}">
+    <div>
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" required>
+    </div>
+    <div>
+      <label for="currency">Currency</label>
+      <input type="text" id="currency" name="currency" value="USD" maxlength="3">
+    </div>
+    <div>
+      <label for="origin">Origin airport code</label>
+      <input type="text" id="origin" name="origin" placeholder="JFK" maxlength="3" required>
+    </div>
+    <div>
+      <label for="destination">Destination airport code</label>
+      <input type="text" id="destination" name="destination" placeholder="LAX" maxlength="3" required>
+    </div>
+    <div>
+      <label for="departure_date">Departure date</label>
+      <input type="date" id="departure_date" name="departure_date" required>
+    </div>
+    <div>
+      <label for="return_date">Return date (optional)</label>
+      <input type="date" id="return_date" name="return_date">
+    </div>
+    <div class="full">
+      <label for="target_price">Target price (notify me at or below this)</label>
+      <input type="number" id="target_price" name="target_price" step="0.01" min="0" required>
+    </div>
+    <div class="full">
+      <button type="submit">Create alert</button>
+    </div>
+  </form>
+
+  <h2>Your tracked alerts</h2>
+  {% if alerts %}
+  <table>
+    <thead>
+      <tr>
+        <th>Email</th>
+        <th>Route</th>
+        <th>Dates</th>
+        <th>Target</th>
+        <th>Lowest seen</th>
+        <th>Last checked</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for alert in alerts %}
+      <tr>
+        <td>{{ alert.email }}</td>
+        <td>{{ alert.origin }} &rarr; {{ alert.destination }}</td>
+        <td>
+          {{ alert.departure_date }}{% if alert.return_date %} &ndash; {{ alert.return_date }}{% endif %}
+        </td>
+        <td>{{ alert.currency }} {{ "%.2f"|format(alert.target_price) }}</td>
+        <td>
+          {% if alert.lowest_price_seen %}
+            {{ alert.currency }} {{ "%.2f"|format(alert.lowest_price_seen) }}
+          {% else %}
+            <span class="muted">not yet checked</span>
+          {% endif %}
+        </td>
+        <td class="muted">
+          {{ alert.last_checked_at.strftime("%Y-%m-%d %H:%M") if alert.last_checked_at else "never" }}
+        </td>
+        <td>
+          <form class="inline-form" method="post" action="{{ url_for('main.check_now', alert_id=alert.id) }}">
+            <button type="submit">Check now</button>
+          </form>
+          <form class="inline-form" method="post" action="{{ url_for('main.delete_alert', alert_id=alert.id) }}">
+            <button type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No alerts yet. Add one above.</p>
+  {% endif %}
+</body>
+</html>
